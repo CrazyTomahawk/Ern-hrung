@@ -16,6 +16,7 @@ background:linear-gradient(160deg,var(--bg1),var(--bg2));background-attachment:f
 h1{font-size:1.55rem;font-weight:600;margin:6px 0 0;letter-spacing:.2px}
 .sub{color:var(--mu);font-size:.95rem;margin:2px 0 16px}
 h2{font-size:1.05rem;font-weight:600;margin:0 0 12px}
+a{color:var(--ac)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:16px;box-shadow:var(--shadow);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 input,select,button{font:inherit;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--inp);color:var(--tx);outline:none}
 input:focus,select:focus{border-color:var(--ac)}
@@ -24,7 +25,9 @@ button:hover{opacity:.88}button:active{transform:scale(.97)}
 button.sec{background:var(--inp);color:var(--tx);border:1px solid var(--line);font-weight:500}
 button.on{background:var(--ac);color:var(--acx);border:0}
 button.del{background:none;border:0;color:var(--rose);padding:2px 8px}
+button.sm{padding:6px 11px;font-size:.9rem}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}.tabs button{flex:1}
 .bar{height:9px;background:var(--line);border-radius:8px;overflow:hidden}.bar>div{height:100%;border-radius:8px;transition:width .8s ease}
 .m{margin-bottom:14px}.m .l{display:flex;justify-content:space-between;font-size:.92rem;color:var(--mu);margin-bottom:5px}
 table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{padding:8px 4px;text-align:right;border-bottom:1px solid var(--line)}
@@ -40,6 +43,16 @@ summary{cursor:pointer;margin:6px 0}
 #frame:after{content:"";position:absolute;left:10%;right:10%;top:38%;bottom:38%;border:2px solid var(--ac);border-radius:16px;pointer-events:none}
 #chart svg{width:100%;height:auto;display:block}
 #chart text{fill:var(--mu);font-size:11px}
+.leaves{display:flex;justify-content:space-between;gap:6px;margin:6px 0 12px}
+.lf{flex:1;text-align:center}.lf .ic{font-size:1.9rem;line-height:1.3}.lf .e{opacity:.35;color:var(--mu)}
+.lf .nm{font-size:.74rem;color:var(--mu)}
+.msg{font-size:1rem;margin:4px 0 10px}
+.sup{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.chk{width:36px;height:36px;border-radius:50%;padding:0;background:transparent;border:2px solid var(--ac);color:var(--acx);font-size:1.1rem}
+.chk.on{background:var(--ac)}
+.ev{background:var(--line);border-radius:14px;padding:10px 14px;margin:6px 0 10px;font-size:.88rem}
+.dot{color:var(--ac);text-align:center}.dot.o{opacity:.3}
+.dm{font-size:.82rem;color:var(--mu);text-align:center}
 </style></head><body>
 <div class="row" style="justify-content:space-between;margin-bottom:0"><h1>🌿 Ernährungstagebuch</h1><button id="themebtn" class="sec" onclick="cycleTheme()">🌗 Auto</button></div>
 <div class="sub" id="sub"></div>
@@ -58,7 +71,12 @@ summary{cursor:pointer;margin:6px 0}
 <button onclick="saveGoals()">Speichern</button></div>
 <div class="small">Kohlenhydrate = Rest der Kalorien. Richtwerte, keine medizinische Beratung.</div></div></div>
 
+<div class="tabs"><button id="t0" class="on" onclick="showTab(0)">🍽 Tagebuch</button><button id="t1" class="sec" onclick="showTab(1)">📈 Verlauf</button><button id="t2" class="sec" onclick="showTab(2)">💊 Supplements</button></div>
+
+<div id="p0">
 <div class="card"><h2>Heute im Überblick</h2><div id="bars"></div></div>
+
+<div class="card"><h2>Tagesreflexion</h2><div id="rate"></div></div>
 
 <div class="card"><h2>Etwas hinzufügen <span class="small" id="cnt"></span></h2>
 <div class="row"><button onclick="startScan()">📷 Barcode scannen</button><select id="cat" onchange="search(true)"></select>
@@ -79,7 +97,9 @@ summary{cursor:pointer;margin:6px 0}
 <div class="small" id="bcmsg"></div></details></div>
 
 <div class="card"><h2>Mein Tag</h2><table id="log"></table></div>
+</div>
 
+<div id="p1" style="display:none">
 <div class="card"><h2>🌊 Verlauf</h2>
 <div class="row"><button id="r7" class="on" onclick="setRange(7)">Woche</button><button id="r30" class="sec" onclick="setRange(30)">Monat</button>
 <select id="metric" onchange="chMetric=+this.value;drawChart()"></select></div>
@@ -88,9 +108,18 @@ summary{cursor:pointer;margin:6px 0}
 <div class="row" style="margin-top:12px"><label class="small">Körpergewicht am gewählten Tag (kg)
 <input type="number" id="wt" step="0.1" style="width:100px"></label><button class="sec" onclick="saveWeight()">Gewicht speichern</button></div>
 <div class="small">Das Diagramm endet am oben gewählten Datum. Tage ohne Einträge zählen nicht in den Durchschnitt.</div></div>
-
+<div class="card"><h2>🌿 Wochenblick</h2><div id="wkrate"></div></div>
 <div class="card"><h2>Letzte 7 Tage</h2><table id="week"></table></div>
-<div class="small">Nährwerte sind gerundete Durchschnittswerte pro 100 g (roh/wie angegeben, sofern nicht „gekocht“ vermerkt); Produkte variieren. Barcode-Daten stammen von Open Food Facts (von Freiwilligen gepflegt, können Fehler enthalten).</div>
+</div>
+
+<div id="p2" style="display:none">
+<div class="card"><h2>Supplements</h2><div id="suplist"></div>
+<div class="row" style="margin-top:12px"><input id="supn" placeholder="Neues Supplement" style="flex:1;min-width:160px"><button class="sec" onclick="addSup()">+ Hinzufügen</button></div></div>
+<div class="card"><h2>Diese Woche</h2><div id="supweek"></div></div>
+<div class="small">Die Hinweise zur Studienlage sind eine kurze Zusammenfassung und keine medizinische Beratung. Bei Vorerkrankungen oder Medikamenten bitte ärztlich klären.</div>
+</div>
+
+<div class="small" style="margin-top:12px">Nährwerte sind gerundete Durchschnittswerte pro 100 g (roh/wie angegeben, sofern nicht „gekocht“ vermerkt); Produkte variieren. Barcode-Daten stammen von Open Food Facts (von Freiwilligen gepflegt, können Fehler enthalten). Die Tagesreflexion ist ein Orientierungswert, keine Diagnose.</div>
 
 <div id="scanbox"><div id="frame"><video id="vid" playsinline muted autoplay></video></div>
 <div id="scanmsg" style="color:#fff;text-align:center"></div>
@@ -101,21 +130,29 @@ const DB={"Haferflocken":[372.0,13.5,58.0,7.0,10.0],"Haferflocken (Instant/zart)
 const CAT={"Haferflocken":"Getreide & Brot","Haferflocken (Instant/zart)":"Getreide & Brot","Vollkornbrot":"Getreide & Brot","Roggenbrot":"Getreide & Brot","Dinkelvollkornbrot":"Getreide & Brot","Weizenmischbrot":"Getreide & Brot","Toast (Weizen)":"Getreide & Brot","Vollkorn-Brötchen":"Getreide & Brot","Brötchen (Weizen)":"Getreide & Brot","Knäckebrot (Vollkorn)":"Getreide & Brot","Reiswaffel":"Getreide & Brot","Reis (roh)":"Getreide & Brot","Reis (gekocht)":"Getreide & Brot","Vollkornreis (roh)":"Getreide & Brot","Vollkornreis (gekocht)":"Getreide & Brot","Basmatireis (gekocht)":"Getreide & Brot","Nudeln (roh)":"Getreide & Brot","Nudeln (gekocht)":"Getreide & Brot","Vollkornnudeln (roh)":"Getreide & Brot","Vollkornnudeln (gekocht)":"Getreide & Brot","Linsennudeln (roh)":"Getreide & Brot","Couscous (gekocht)":"Getreide & Brot","Bulgur (gekocht)":"Getreide & Brot","Quinoa (gekocht)":"Getreide & Brot","Hirse (gekocht)":"Getreide & Brot","Buchweizen (gekocht)":"Getreide & Brot","Gerste/Graupen (gekocht)":"Getreide & Brot","Dinkel (gekocht)":"Getreide & Brot","Amaranth (gekocht)":"Getreide & Brot","Polenta (gekocht)":"Getreide & Brot","Müsli (ungezuckert)":"Getreide & Brot","Cornflakes":"Getreide & Brot","Vollkorn-Cerealien":"Getreide & Brot","Weizenkleie":"Getreide & Brot","Leinsamen (geschrotet)":"Getreide & Brot","Chiasamen":"Getreide & Brot","Hanfsamen (geschält)":"Getreide & Brot","Seitan":"Getreide & Brot","Tortilla-Wrap (Weizen)":"Getreide & Brot","Pizzateig/Fladenbrot":"Getreide & Brot","Pfannkuchen (selbstgemacht)":"Getreide & Brot","Kartoffeln":"Kartoffeln & Wurzeln","Kartoffeln (gekocht)":"Kartoffeln & Wurzeln","Süßkartoffel":"Kartoffeln & Wurzeln","Süßkartoffel (gebacken)":"Kartoffeln & Wurzeln","Karotte":"Kartoffeln & Wurzeln","Rote Bete":"Kartoffeln & Wurzeln","Pastinake":"Kartoffeln & Wurzeln","Sellerie (Knolle)":"Kartoffeln & Wurzeln","Petersilienwurzel":"Kartoffeln & Wurzeln","Rettich":"Kartoffeln & Wurzeln","Radieschen":"Kartoffeln & Wurzeln","Topinambur":"Kartoffeln & Wurzeln","Kohlrabi":"Kartoffeln & Wurzeln","Ingwer (frisch)":"Kartoffeln & Wurzeln","Kürbis (Hokkaido)":"Kartoffeln & Wurzeln","Maniok/Cassava (gekocht)":"Kartoffeln & Wurzeln","Brokkoli":"Gemüse","Blumenkohl":"Gemüse","Rosenkohl":"Gemüse","Grünkohl":"Gemüse","Weißkohl":"Gemüse","Rotkohl":"Gemüse","Spitzkohl":"Gemüse","Chinakohl":"Gemüse","Pak Choi":"Gemüse","Spinat":"Gemüse","Mangold":"Gemüse","Feldsalat":"Gemüse","Rucola":"Gemüse","Eisbergsalat":"Gemüse","Kopfsalat":"Gemüse","Romana-Salat":"Gemüse","Tomate":"Gemüse","Kirschtomaten":"Gemüse","Tomaten (passiert)":"Gemüse","Tomatenmark":"Gemüse","Paprika (rot)":"Gemüse","Paprika (grün)":"Gemüse","Gurke":"Gemüse","Zucchini":"Gemüse","Aubergine":"Gemüse","Champignons":"Gemüse","Austernpilze":"Gemüse","Shiitake (frisch)":"Gemüse","Steinpilze":"Gemüse","Zwiebel":"Gemüse","Lauch/Porree":"Gemüse","Frühlingszwiebel":"Gemüse","Knoblauch":"Gemüse","Spargel (weiß/grün)":"Gemüse","Staudensellerie":"Gemüse","Fenchel":"Gemüse","Mais (Dose)":"Gemüse","Zuckerschoten":"Gemüse","Erbsen (TK)":"Gemüse","Grüne Bohnen":"Gemüse","Edamame":"Gemüse","Okra":"Gemüse","Artischocke":"Gemüse","Oliven (grün/schwarz)":"Gemüse","Sauerkraut":"Gemüse","Gemüsebrühe (zubereitet)":"Gemüse","Meerrettich":"Gemüse","Algen (Nori, getrocknet)":"Gemüse","Wakame (frisch)":"Gemüse","Apfel":"Obst","Birne":"Obst","Banane":"Obst","Orange":"Obst","Mandarine/Clementine":"Obst","Grapefruit":"Obst","Zitrone":"Obst","Kiwi":"Obst","Ananas":"Obst","Mango":"Obst","Papaya":"Obst","Melone (Honig)":"Obst","Wassermelone":"Obst","Weintrauben":"Obst","Erdbeeren":"Obst","Himbeeren":"Obst","Heidelbeeren/Blaubeeren":"Obst","Brombeeren":"Obst","Johannisbeeren":"Obst","Kirschen":"Obst","Pflaume/Zwetschge":"Obst","Pfirsich":"Obst","Nektarine":"Obst","Aprikose":"Obst","Granatapfel":"Obst","Feige (frisch)":"Obst","Beeren (gemischt, TK)":"Obst","Cranberries (getrocknet, gezuckert)":"Obst","Datteln (getrocknet)":"Obst","Rosinen":"Obst","Feigen (getrocknet)":"Obst","Aprikosen (getrocknet)":"Obst","Pflaumen (getrocknet)":"Obst","Avocado":"Obst","Kokosnuss (Fruchtfleisch)":"Obst","Kokosraspeln":"Obst","Apfelmus (ungezuckert)":"Obst","Orangensaft":"Obst","Apfelsaft":"Obst","Hähnchenbrust":"Fleisch & Geflügel","Hähnchenschenkel (ohne Haut)":"Fleisch & Geflügel","Hähnchen (Keule mit Haut)":"Fleisch & Geflügel","Putenbrust":"Fleisch & Geflügel","Putenschenkel":"Fleisch & Geflügel","Rindfleisch (mager/Steak)":"Fleisch & Geflügel","Rinderhack (mager)":"Fleisch & Geflügel","Rinderfilet":"Fleisch & Geflügel","Rinderleber":"Fleisch & Geflügel","Schweinefilet":"Fleisch & Geflügel","Schweineschnitzel":"Fleisch & Geflügel","Schweinehack":"Fleisch & Geflügel","Schinken (gekocht)":"Fleisch & Geflügel","Rinderschinken":"Fleisch & Geflügel","Lammfleisch (Keule)":"Fleisch & Geflügel","Wild (Reh)":"Fleisch & Geflügel","Wild (Hirsch)":"Fleisch & Geflügel","Kaninchen":"Fleisch & Geflügel","Ente (Brust ohne Haut)":"Fleisch & Geflügel","Bacon/Speck":"Fleisch & Geflügel","Salami":"Fleisch & Geflügel","Leberwurst":"Fleisch & Geflügel","Bratwurst":"Fleisch & Geflügel","Hähnchen-Aufschnitt":"Fleisch & Geflügel","Lachs":"Fisch & Meeresfrüchte","Lachs (Zuchtlachs gegart)":"Fisch & Meeresfrüchte","Wildlachs":"Fisch & Meeresfrüchte","Forelle":"Fisch & Meeresfrüchte","Makrele":"Fisch & Meeresfrüchte","Hering":"Fisch & Meeresfrüchte","Sardinen (Dose, Öl)":"Fisch & Meeresfrüchte","Sardinen (frisch)":"Fisch & Meeresfrüchte","Thunfisch (Dose, Wasser)":"Fisch & Meeresfrüchte","Thunfisch (Dose, Öl)":"Fisch & Meeresfrüchte","Thunfisch (frisch)":"Fisch & Meeresfrüchte","Kabeljau":"Fisch & Meeresfrüchte","Seelachs":"Fisch & Meeresfrüchte","Scholle":"Fisch & Meeresfrüchte","Zander":"Fisch & Meeresfrüchte","Dorade":"Fisch & Meeresfrüchte","Garnelen":"Fisch & Meeresfrüchte","Muscheln (Miesmuscheln)":"Fisch & Meeresfrüchte","Tintenfisch/Calamari":"Fisch & Meeresfrüchte","Austern":"Fisch & Meeresfrüchte","Lachs (geräuchert)":"Fisch & Meeresfrüchte","Fischstäbchen":"Fisch & Meeresfrüchte","Surimi":"Fisch & Meeresfrüchte","Kaviar (Forelle/Lachs)":"Fisch & Meeresfrüchte","Aal (geräuchert)":"Fisch & Meeresfrüchte","Ei (Hühnerei)":"Eier & Milchprodukte","Eiklar":"Eier & Milchprodukte","Eigelb":"Eier & Milchprodukte","Ei (hartgekocht)":"Eier & Milchprodukte","Magerquark":"Eier & Milchprodukte","Quark (20% Fett)":"Eier & Milchprodukte","Quark (40% Fett)":"Eier & Milchprodukte","Skyr":"Eier & Milchprodukte","Griechischer Joghurt 10%":"Eier & Milchprodukte","Griechischer Joghurt 0,2%":"Eier & Milchprodukte","Joghurt (1,5%)":"Eier & Milchprodukte","Joghurt (3,5%)":"Eier & Milchprodukte","Kefir":"Eier & Milchprodukte","Buttermilch":"Eier & Milchprodukte","Milch 1,5%":"Eier & Milchprodukte","Milch 3,5%":"Eier & Milchprodukte","Hüttenkäse":"Eier & Milchprodukte","Skyr (Vanille)":"Eier & Milchprodukte","Mozzarella":"Eier & Milchprodukte","Mozzarella light":"Eier & Milchprodukte","Feta":"Eier & Milchprodukte","Parmesan":"Eier & Milchprodukte","Gouda":"Eier & Milchprodukte","Emmentaler":"Eier & Milchprodukte","Edamer (30%)":"Eier & Milchprodukte","Camembert":"Eier & Milchprodukte","Harzer Käse":"Eier & Milchprodukte","Frischkäse (natur)":"Eier & Milchprodukte","Frischkäse (Light)":"Eier & Milchprodukte","Ricotta":"Eier & Milchprodukte","Sahne (30%)":"Eier & Milchprodukte","Saure Sahne":"Eier & Milchprodukte","Crème fraîche":"Eier & Milchprodukte","Butter":"Eier & Milchprodukte","Molkenprotein (Whey)":"Eier & Milchprodukte","Casein-Protein":"Eier & Milchprodukte","Proteinpulver (Soja/Erbse)":"Eier & Milchprodukte","Proteinriegel":"Eier & Milchprodukte","Milchreis (zubereitet)":"Eier & Milchprodukte","Eiscreme (Vanille)":"Eier & Milchprodukte","Linsen (gekocht)":"Hülsenfrüchte & Pflanzenprotein","Linsen (rot, roh)":"Hülsenfrüchte & Pflanzenprotein","Kichererbsen (gekocht)":"Hülsenfrüchte & Pflanzenprotein","Kichererbsen (Dose)":"Hülsenfrüchte & Pflanzenprotein","Kidneybohnen (gekocht)":"Hülsenfrüchte & Pflanzenprotein","Schwarze Bohnen (gekocht)":"Hülsenfrüchte & Pflanzenprotein","Weiße Bohnen (gekocht)":"Hülsenfrüchte & Pflanzenprotein","Dicke Bohnen (gekocht)":"Hülsenfrüchte & Pflanzenprotein","Sojabohnen (gekocht)":"Hülsenfrüchte & Pflanzenprotein","Erbsen (getrocknet, gekocht)":"Hülsenfrüchte & Pflanzenprotein","Lupinen (gekocht)":"Hülsenfrüchte & Pflanzenprotein","Tofu (natur)":"Hülsenfrüchte & Pflanzenprotein","Tofu (geräuchert)":"Hülsenfrüchte & Pflanzenprotein","Seidentofu":"Hülsenfrüchte & Pflanzenprotein","Tempeh":"Hülsenfrüchte & Pflanzenprotein","Sojajoghurt":"Hülsenfrüchte & Pflanzenprotein","Sojamilch (ungesüßt)":"Hülsenfrüchte & Pflanzenprotein","Haferdrink":"Hülsenfrüchte & Pflanzenprotein","Mandeldrink (ungesüßt)":"Hülsenfrüchte & Pflanzenprotein","Erbsenprotein-Drink":"Hülsenfrüchte & Pflanzenprotein","Hummus":"Hülsenfrüchte & Pflanzenprotein","Falafel":"Hülsenfrüchte & Pflanzenprotein","Veggie-Burger-Patty":"Hülsenfrüchte & Pflanzenprotein","Vegane Wurst":"Hülsenfrüchte & Pflanzenprotein","Sojageschnetzeltes (trocken)":"Hülsenfrüchte & Pflanzenprotein","Erbsenprotein (Pulver)":"Hülsenfrüchte & Pflanzenprotein","Miso":"Hülsenfrüchte & Pflanzenprotein","Natto":"Hülsenfrüchte & Pflanzenprotein","Erdnüsse (geröstet, ungesalzen)":"Hülsenfrüchte & Pflanzenprotein","Mandeln":"Nüsse, Samen & Fette","Walnüsse":"Nüsse, Samen & Fette","Haselnüsse":"Nüsse, Samen & Fette","Cashewkerne":"Nüsse, Samen & Fette","Pistazien":"Nüsse, Samen & Fette","Paranüsse":"Nüsse, Samen & Fette","Macadamia":"Nüsse, Samen & Fette","Pekannüsse":"Nüsse, Samen & Fette","Erdnussbutter":"Nüsse, Samen & Fette","Mandelmus":"Nüsse, Samen & Fette","Tahini (Sesammus)":"Nüsse, Samen & Fette","Kürbiskerne":"Nüsse, Samen & Fette","Sonnenblumenkerne":"Nüsse, Samen & Fette","Sesam":"Nüsse, Samen & Fette","Leinöl":"Nüsse, Samen & Fette","Olivenöl":"Nüsse, Samen & Fette","Rapsöl":"Nüsse, Samen & Fette","Kokosöl":"Nüsse, Samen & Fette","Sonnenblumenöl":"Nüsse, Samen & Fette","Margarine":"Nüsse, Samen & Fette","Nuss-Nougat-Creme":"Nüsse, Samen & Fette","Studentenfutter":"Nüsse, Samen & Fette","Dunkle Schokolade 70%":"Süßes, Snacks & Getränke","Dunkle Schokolade 85%":"Süßes, Snacks & Getränke","Vollmilchschokolade":"Süßes, Snacks & Getränke","Honig":"Süßes, Snacks & Getränke","Ahornsirup":"Süßes, Snacks & Getränke","Zucker":"Süßes, Snacks & Getränke","Marmelade":"Süßes, Snacks & Getränke","Gummibärchen":"Süßes, Snacks & Getränke","Kekse/Butterkekse":"Süßes, Snacks & Getränke","Müsliriegel":"Süßes, Snacks & Getränke","Chips (Kartoffel)":"Süßes, Snacks & Getränke","Salzstangen":"Süßes, Snacks & Getränke","Popcorn (ungezuckert)":"Süßes, Snacks & Getränke","Pizza (Margherita, TK)":"Süßes, Snacks & Getränke","Döner (Fleisch)":"Süßes, Snacks & Getränke","Pommes frites":"Süßes, Snacks & Getränke","Currywurst":"Süßes, Snacks & Getränke","Cola":"Süßes, Snacks & Getränke","Cola Zero":"Süßes, Snacks & Getränke","Kaffee (schwarz)":"Süßes, Snacks & Getränke","Espresso":"Süßes, Snacks & Getränke","Cappuccino (Milch)":"Süßes, Snacks & Getränke","Tee (ungesüßt)":"Süßes, Snacks & Getränke","Bier (0,5 l = 500 g)":"Süßes, Snacks & Getränke","Alkoholfreies Bier":"Süßes, Snacks & Getränke","Wein (rot)":"Süßes, Snacks & Getränke","Sekt":"Süßes, Snacks & Getränke","Eistee (gezuckert)":"Süßes, Snacks & Getränke","Smoothie (Frucht)":"Süßes, Snacks & Getränke","Isotonisches Getränk":"Süßes, Snacks & Getränke","Energy-Drink":"Süßes, Snacks & Getränke","Ketchup":"Süßes, Snacks & Getränke","Senf":"Süßes, Snacks & Getränke","Mayonnaise":"Süßes, Snacks & Getränke","Sojasauce":"Süßes, Snacks & Getränke","Pesto":"Süßes, Snacks & Getränke","Bratensauce/Fertigsoße":"Süßes, Snacks & Getränke","Tomatensauce (Pasta)":"Süßes, Snacks & Getränke","Gemüsesuppe (Fertig)":"Süßes, Snacks & Getränke","Kartoffelsuppe":"Süßes, Snacks & Getränke","Linsensuppe":"Süßes, Snacks & Getränke","Hühnersuppe":"Süßes, Snacks & Getränke"};
 const PC={"Ei (Hühnerei)":60,"Ei (hartgekocht)":55,"Eiklar":33,"Eigelb":18,"Banane":120,"Apfel":180,"Birne":170,"Orange":150,"Mandarine/Clementine":70,"Kiwi":75,"Pfirsich":150,"Nektarine":140,"Aprikose":45,"Pflaume/Zwetschge":35,"Zitrone":100,"Avocado":150,"Tomate":100,"Gurke":300,"Paprika (rot)":160,"Paprika (grün)":160,"Karotte":80,"Zwiebel":80,"Kartoffeln":100,"Vollkornbrot":50,"Roggenbrot":50,"Weizenmischbrot":50,"Toast (Weizen)":25,"Brötchen (Weizen)":55,"Vollkorn-Brötchen":60,"Reiswaffel":8,"Knäckebrot (Vollkorn)":10,"Datteln (getrocknet)":8,"Walnüsse":4,"Mandeln":1.2,"Dunkle Schokolade 70%":10,"Tofu (natur)":200,"Hähnchenbrust":150,"Lachs":150,"Molkenprotein (Whey)":30,"Butter":10,"Olivenöl":10,"Erdnussbutter":16,"Honig":20,"Haferflocken":40,"Skyr":150,"Magerquark":250,"Milch 1,5%":200,"Milch 3,5%":200,"Gummibärchen":10,"Müsliriegel":25,"Proteinriegel":45,"Tortilla-Wrap (Weizen)":60,"Zucchini":200,"Aubergine":250,"Süßkartoffel":200,"Granatapfel":250};
 const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const THN={auto:'Auto',hell:'Hell',dunkel:'Dunkel'};
 function applyTheme(){const t=localStorage.getItem('nt_theme')||'auto';document.documentElement.dataset.theme=t;$('themebtn').textContent='🌗 '+THN[t]}
 function cycleTheme(){const o=['auto','hell','dunkel'],t=localStorage.getItem('nt_theme')||'auto';localStorage.setItem('nt_theme',o[(o.indexOf(t)+1)%3]);applyTheme()}
 applyTheme();
+const DEF_SUP=[['mg','Magnesium'],['om3','Omega-3'],['cr','Kreatin'],['d3k2','Vitamin D3/K2'],['tau','Taurin'],['b12','Vitamin B12']];
 let S={};
 try{S=JSON.parse(localStorage.getItem('nt')||'{}')}catch(e){S={}}
-function norm(){S.goals=S.goals||{w:75,pk:1.8,kc:2800,fp:28,fi:30};S.custom=S.custom||{};S.logs=S.logs||{};S.bcmap=S.bcmap||{};S.weights=S.weights||{}}
+function norm(){S.goals=S.goals||{w:75,pk:1.8,kc:2800,fp:28,fi:30};S.custom=S.custom||{};S.logs=S.logs||{};S.bcmap=S.bcmap||{};S.weights=S.weights||{};S.closed=S.closed||{};
+ S.sup=S.sup||{};if(!S.sup.list)S.sup.list=DEF_SUP.map(x=>({id:x[0],name:x[1],dose:'',time:''}));S.sup.checks=S.sup.checks||{}}
 norm();
 const save=()=>{localStorage.setItem('nt',JSON.stringify(S));if(window.cloudPush)window.cloudPush()};
 function getState(){return S}
 function setState(o){S=o;norm();localStorage.setItem('nt',JSON.stringify(S));loadGoals();updCnt();render()}
-function mergeState(l,r){const m={goals:r.goals||l.goals,custom:Object.assign({},l.custom||{},r.custom||{}),bcmap:Object.assign({},l.bcmap||{},r.bcmap||{}),weights:Object.assign({},l.weights||{},r.weights||{}),logs:{}};
+function mergeState(l,r){const m={goals:r.goals||l.goals,custom:Object.assign({},l.custom||{},r.custom||{}),bcmap:Object.assign({},l.bcmap||{},r.bcmap||{}),weights:Object.assign({},l.weights||{},r.weights||{}),closed:Object.assign({},l.closed||{},r.closed||{}),logs:{}};
  const keys=new Set([...Object.keys(l.logs||{}),...Object.keys(r.logs||{})]);
  keys.forEach(k=>{const a=(r.logs||{})[k]||[],b=(l.logs||{})[k]||[],seen=new Set(a.map(x=>JSON.stringify(x)));
-  m.logs[k]=a.concat(b.filter(x=>!seen.has(JSON.stringify(x))))});return m}
+  m.logs[k]=a.concat(b.filter(x=>!seen.has(JSON.stringify(x))))});
+ const ls=l.sup||{},rs=r.sup||{},rl=rs.list||[],ll=ls.list||[],ids=new Set(rl.map(x=>x.id));
+ m.sup={list:rl.length?rl.concat(ll.filter(x=>!ids.has(x.id))):ll,checks:{}};
+ const ck=new Set([...Object.keys(ls.checks||{}),...Object.keys(rs.checks||{})]);
+ ck.forEach(k=>{m.sup.checks[k]=Object.assign({},(ls.checks||{})[k]||{},(rs.checks||{})[k]||{})});
+ return m}
 const all=()=>Object.assign({},DB,S.custom);
 const catOf=n=>CAT[n]||'Eigene';
 const cats=[...new Set(Object.values(CAT))];
@@ -126,6 +163,7 @@ function addDays(k,n){const d=new Date(k+'T00:00:00Z');d.setUTCDate(d.getUTCDate
 $('date').value=today();$('date').onchange=render;
 function shift(d){$('date').value=addDays($('date').value,d);render()}
 function toggle(i){const e=$(i);e.style.display=e.style.display=='none'?'block':'none'}
+function showTab(n){for(let i=0;i<3;i++){$('p'+i).style.display=i==n?'block':'none';$('t'+i).className=i==n?'on':'sec'}if(n==1)drawChart()}
 function saveGoals(){const g=S.goals;g.w=+$('w').value;g.pk=+$('pk').value;g.kc=+$('kc').value;g.fp=+$('fp').value;g.fi=+$('fi').value;save();render()}
 function loadGoals(){const g=S.goals;$('w').value=g.w;$('pk').value=g.pk;$('kc').value=g.kc;$('fp').value=g.fp;$('fi').value=g.fi}
 function search(browse){const q=$('q').value.toLowerCase().trim(),c=$('cat').value,l=$('list');l.innerHTML='';
@@ -133,7 +171,7 @@ function search(browse){const q=$('q').value.toLowerCase().trim(),c=$('cat').val
  let names=Object.keys(all()).filter(n=>(!q||n.toLowerCase().includes(q))&&(!c||catOf(n)==c));
  names.sort((a,b)=>(a.toLowerCase().startsWith(q)?0:1)-(b.toLowerCase().startsWith(q)?0:1)||a.localeCompare(b));
  names.slice(0,40).forEach(n=>{const f=all()[n],d=document.createElement('div');
-  d.innerHTML=`<span>${n}</span><small>${Math.round(f[0])} kcal · ${f[1]} g P</small>`;
+  d.innerHTML=`<span>${esc(n)}</span><small>${Math.round(f[0])} kcal · ${f[1]} g P</small>`;
   d.onclick=()=>pick(n);l.appendChild(d)});
  if(!names.length)l.innerHTML='<div>Nichts gefunden – eigenes Lebensmittel anlegen oder Barcode scannen.</div>'}
 function pick(n){$('q').value=n;$('list').innerHTML='';const f=all()[n];
@@ -183,6 +221,73 @@ function calc(e){const f=all()[e.n]||[0,0,0,0,0],r=e.g/100;return f.map(v=>v*r)}
 function tot(k){const t=[0,0,0,0,0];(S.logs[k]||[]).forEach(e=>calc(e).forEach((v,i)=>t[i]+=v));return t}
 function bar(l,v,g,c,u){const p=Math.min(100,g?v/g*100:0);return `<div class="m"><div class="l"><span>${l}</span><span>${Math.round(v)} / ${Math.round(g)} ${u}</span></div><div class="bar"><div style="width:${p}%;background:${c}"></div></div></div>`}
 function targets(){const g=S.goals,pg=g.w*g.pk,fg=g.kc*g.fp/100/9,cg=(g.kc-pg*4-fg*9)/4;return [g.kc,pg,cg,fg,g.fi]}
+
+/* ---- Tagesreflexion ---- */
+function isOG(n){const c=CAT[n];if(!c)return false;
+ if(c=='Gemüse')return !/Gemüsebrühe|Tomatenmark|Oliven|Meerrettich|Algen|Wakame/.test(n);
+ if(c=='Obst')return !/Saft|getrocknet|Rosinen|Datteln|Cranberries|Kokos|Apfelmus|Smoothie/.test(n);
+ if(c=='Kartoffeln & Wurzeln')return !/artoffel|Maniok|Topinambur/.test(n);
+ if(c=='Hülsenfrüchte & Pflanzenprotein')return /^(Linsen|Kichererbsen|Kidneybohnen|Schwarze Bohnen|Weiße Bohnen|Dicke Bohnen|Erbsen|Lupinen|Sojabohnen)/.test(n);
+ return false}
+const PNAME=['Protein','Verteilung','Ballaststoffe','Obst & Gemüse','Energie'];
+const PTIP=['etwas mehr Protein einplanen','das Protein auf mehr Mahlzeiten verteilen','mehr Ballaststoffe, zum Beispiel Hülsenfrüchte, Vollkorn oder Beeren','eine Portion Obst oder Gemüse mehr','näher an dein Kalorienziel kommen'];
+function pillars(k){const t=tot(k),[kc,pg,cg,fg,fi]=targets(),w=S.goals.w,L=S.logs[k]||[];
+ const lf=x=>x>=.9?1:x>=.6?.5:0,bm={};let og=0;
+ L.forEach(e=>{bm[e.m]=(bm[e.m]||0)+calc(e)[1];if(isOG(e.n))og+=e.g});
+ const nm=Object.values(bm).filter(p=>p>=0.25*w).length,er=kc?t[0]/kc:0,dv=Math.abs(er-1);
+ return [lf(pg?t[1]/pg:0),nm>=3?1:nm==2?.5:0,lf(fi?t[4]/fi:0),lf(og/550),dv<=.1?1:dv<=.2?.5:0]}
+const ratable=k=>k<=today()&&tot(k)[0]>=800;
+const shown=k=>ratable(k)&&(k<today()||!!S.closed[k]);
+const leaf=v=>v>=1?'<span class="ic">🌿</span>':v>=.5?'<span class="ic">🌱</span>':'<span class="ic e">○</span>';
+const joinDe=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1];
+function sentence(p){const full=[],weak=[];p.forEach((v,i)=>{if(v>=1)full.push(PNAME[i]);else if(v<1)weak.push(i)});
+ if(!weak.length)return 'Ein rundum stimmiger Tag – schön gemacht.';
+ let wi=weak.reduce((a,b)=>p[b]<p[a]?b:a,weak[0]);
+ return (full.length?'Gut gelungen: '+joinDe(full)+'. ':'Ein ruhiger Tag. ')+'Für morgen ein kleiner Schritt: '+PTIP[wi]+'.'}
+function renderRate(){const k=$('date').value,el=$('rate');
+ if(k>today()){el.innerHTML='<div class="small">Für kommende Tage gibt es noch keine Reflexion.</div>';return}
+ if(!ratable(k)){el.innerHTML='<div class="small">Noch zu wenige Einträge für eine Reflexion (ab etwa 800 kcal).</div>';return}
+ if(!shown(k)){el.innerHTML='<div class="msg">Der Tag ist noch in Bewegung. Wenn du fertig bist, kannst du ihn abschließen und bekommst eine ruhige Rückschau.</div><button onclick="closeDay(true)">Tag abschließen</button>';return}
+ const p=pillars(k);
+ el.innerHTML='<div class="leaves">'+p.map((v,i)=>`<div class="lf">${leaf(v)}<div class="nm">${PNAME[i]}</div></div>`).join('')+'</div><div class="msg">'+sentence(p)+'</div>'
+  +(k==today()?'<button class="sec sm" onclick="closeDay(false)">Wieder öffnen</button>':'')
+  +'<div class="small" style="margin-top:8px">🌿 ganz erreicht · 🌱 fast (ab 60 %) · ○ noch offen. Schwellen folgen deinen Zielen; Obst und Gemüse: 5 Portionen à 110 g (ohne Saft, Trockenfrüchte, Kartoffeln).</div>'}
+function closeDay(v){S.closed[$('date').value]=v;save();render()}
+function renderWeekRate(){const end=$('date').value,el=$('wkrate');let rows='',cnt=[0,0,0,0,0],n=0;
+ for(let i=0;i<7;i++){const k=addDays(end,-i);if(!shown(k))continue;const p=pillars(k);n++;p.forEach((v,j)=>{if(v>=1)cnt[j]++});
+  const lab=k.slice(8)+'.'+k.slice(5,7)+'.';rows+=`<tr><td>${lab}</td><td style="text-align:right">${p.map(v=>v>=1?'🌿':v>=.5?'🌱':'○').join(' ')}</td></tr>`}
+ if(!n){el.innerHTML='<div class="small">In dieser Woche gibt es noch keine bewerteten Tage. Tage ab etwa 800 kcal werden automatisch bewertet, der heutige nach dem Abschließen.</div>';return}
+ el.innerHTML='<table>'+rows+'</table><div style="margin-top:10px">'+PNAME.map((nme,j)=>`<div class="small">${nme}: an ${cnt[j]} von ${n} bewerteten Tagen erreicht</div>`).join('')+'</div>'}
+
+/* ---- Supplements ---- */
+const EV={
+cr:{t:'Laut ISSN-Positionspapier (2017) ist Kreatin-Monohydrat das wirksamste verfügbare Supplement für hochintensive Leistung und Magermasse im Training. Nach dem Auffüllen der Speicher genügen meist 3–5 g pro Tag. Für gesunde Personen wurde bis 30 g pro Tag über 5 Jahre kein schädlicher Effekt gefunden.',l:[['ISSN-Positionspapier','https://pmc.ncbi.nlm.nih.gov/articles/PMC5469049/']]},
+mg:{t:'Für zusätzlich eingenommenes Magnesium aus Supplements gilt in der EU eine Obergrenze von 250 mg pro Tag (SCF 2001; das BfR empfiehlt dasselbe Maximum pro Tagesdosis, am besten auf mehrere Gaben verteilt). Mehr kann Durchfall auslösen. Ein Nutzen gegen Muskelkrämpfe ist laut französischer Behördenbewertung nicht belegt.',l:[['BfR-Bewertung','https://www.bfr.bund.de/en/press-release/bfr-assesses-maximum-daily-level-for-magnesium-in-food-supplements/']]},
+om3:{t:'Die ISSN-Position (2025) beschreibt, dass EPA und DHA Ausdauerleistung und Herz-Kreislauf-Funktion bei aerober Belastung verbessern können. Für die Erholung ist die Studienlage gemischt, eine wirksame Dosis ist unklar. Achte auf den EPA+DHA-Gehalt pro Tagesdosis, nicht auf die Menge Fischöl.',l:[['ISSN-Positionspapier','https://pmc.ncbi.nlm.nih.gov/articles/PMC11737053/']]},
+d3k2:{t:'Vitamin D: Die EFSA nennt für Erwachsene eine Obergrenze von 100 µg (4000 IE) pro Tag. Für einen Kraftzuwachs bei Sportlern fand eine Meta-Analyse (8 Studien, 284 Personen) keinen Gesamteffekt. Ein Bluttest (25-OH-Vitamin-D) zeigt, ob du Bedarf hast. Vitamin K2: dazu habe ich keine belastbare Quelle geprüft. Bei Blutverdünnern bitte vorher ärztlich klären.',l:[['EFSA-Gutachten Vitamin D','https://efsa.onlinelibrary.wiley.com/doi/10.2903/j.efsa.2023.8145']]},
+tau:{t:'Eine Meta-Analyse (Sports Medicine, 2018) fand eine bessere Ausdauerleistung nach Taurin (Effektstärke 0,40) bei Einzeldosen von 1–6 g; die Dosis spielte keine erkennbare Rolle. Eine neuere Meta-Analyse zu Einzeldosen sieht kleine bis moderate Effekte. Für Muskelaufbau oder Kraft habe ich keine vergleichbar klare Evidenz gefunden.',l:[['Meta-Analyse (PubMed)','https://pubmed.ncbi.nlm.nih.gov/29546641/']]},
+b12:{t:'Erwachsene brauchen laut NIH 2,4 µg pro Tag. Zusätzliches B12 verbessert Energie oder Leistung nicht, wenn die Zufuhr ausreicht. Häufiger fehlt es bei vegetarischer oder veganer Ernährung, ab 50 Jahren und bei Magen-Darm-Erkrankungen. Ein Bluttest klärt, ob ein Mangel besteht.',l:[['NIH-Factsheet','https://ods.od.nih.gov/factsheets/VitaminB12-HealthProfessional/']]}};
+const TIMES=['','Morgens','Mittags','Abends','Nach dem Training','Flexibel'];
+let openEv=null,editId=null;
+function togSup(id){const k=$('date').value,c=S.sup.checks;c[k]=c[k]||{};if(c[k][id])delete c[k][id];else c[k][id]=true;save();renderSup()}
+function toggleEv(id){openEv=openEv==id?null:id;renderSup()}
+function editSup(id){editId=editId==id?null:id;renderSup()}
+function saveSup(id){const s=S.sup.list.find(x=>x.id==id);if(!s)return;s.name=$('en').value.trim()||s.name;s.dose=$('ed').value.trim();s.time=$('et').value;editId=null;save();renderSup()}
+function delSup(id){if(!confirm('Dieses Supplement aus der Liste entfernen?'))return;S.sup.list=S.sup.list.filter(x=>x.id!=id);editId=null;save();renderSup()}
+function addSup(){const n=$('supn').value.trim();if(!n)return;S.sup.list.push({id:'s'+Date.now(),name:n,dose:'',time:''});$('supn').value='';save();renderSup()}
+function renderSup(){const k=$('date').value,L=S.sup.list,ck=S.sup.checks[k]||{};let h='',done=0;
+ L.forEach(s=>{const on=!!ck[s.id];if(on)done++;
+  h+=`<div class="sup"><button class="chk ${on?'on':''}" onclick="togSup('${s.id}')">${on?'✓':''}</button><div style="flex:1"><div>${esc(s.name)}</div><div class="small">${esc(s.dose)||'Dosis eintragen'}${s.time?' · '+esc(s.time):''}</div></div><button class="sec sm" onclick="toggleEv('${s.id}')">ⓘ</button><button class="sec sm" onclick="editSup('${s.id}')">✎</button></div>`;
+  if(openEv==s.id){const e=EV[s.id];h+='<div class="ev">'+(e?esc(e.t)+'<div style="margin-top:6px">'+e.l.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(' · ')+'</div>':'Für dieses Supplement ist noch kein Hinweis zur Studienlage hinterlegt.')+'</div>'}
+  if(editId==s.id){h+=`<div class="ev"><div class="row"><input id="en" value="${esc(s.name)}" placeholder="Name" style="flex:1;min-width:140px"><input id="ed" value="${esc(s.dose)}" placeholder="Dosis, z. B. 3 g" style="width:140px"><select id="et">${TIMES.map(t=>`<option value="${t}" ${t==s.time?'selected':''}>${t||'Zeit wählen'}</option>`).join('')}</select></div><div class="row" style="margin:0"><button onclick="saveSup('${s.id}')">Speichern</button><button class="del" onclick="delSup('${s.id}')">Entfernen</button></div></div>`}});
+ if(!L.length)h='<div class="small">Noch keine Supplements angelegt.</div>';
+ else h='<div class="msg">'+(done==L.length?'Alles abgehakt – schön ruhig durchgezogen.':done+' von '+L.length+' heute genommen')+'</div>'+h;
+ $('suplist').innerHTML=h;
+ let w='<table><tr><th></th>';const days=[];for(let i=6;i>=0;i--)days.push(addDays(k,-i));
+ days.forEach(d=>w+=`<th class="dm">${d.slice(8)}.</th>`);w+='</tr>';
+ L.forEach(s=>{w+=`<tr><td>${esc(s.name)}</td>`+days.map(d=>{const on=(S.sup.checks[d]||{})[s.id];return `<td class="dot ${on?'':'o'}">${on?'●':'○'}</td>`}).join('')+'</tr>'});
+ $('supweek').innerHTML=w+'</table>'}
+
 const MET=[['Kalorien','kcal','var(--c1)'],['Protein','g','var(--c2)'],['Kohlenhydrate','g','var(--c3)'],['Fett','g','var(--c4)'],['Ballaststoffe','g','var(--c5)'],['Körpergewicht','kg','var(--c6)']];
 let chRange=7,chMetric=0;
 $('metric').innerHTML=MET.map((m,i)=>`<option value="${i}">${m[0]}</option>`).join('');
@@ -223,7 +328,7 @@ function render(){const k=$('date').value,t=tot(k),[kc,pg,cg,fg,fi]=targets();
  const L=S.logs[k]||[];let h='<tr><th>Lebensmittel</th><th>g</th><th>kcal</th><th>P</th><th>KH</th><th>F</th><th></th></tr>';
  ['Frühstück','Mittag','Abend','Snack'].forEach(m=>{const items=L.map((e,i)=>[e,i]).filter(x=>x[0].m==m);if(!items.length)return;
   h+=`<tr><td colspan=7 style="text-align:left;color:var(--ac);font-weight:600">${m}</td></tr>`;
-  items.forEach(([e,i])=>{const c=calc(e);h+=`<tr><td>${e.n}</td><td>${e.g}</td><td>${Math.round(c[0])}</td><td>${c[1].toFixed(1)}</td><td>${c[2].toFixed(1)}</td><td>${c[3].toFixed(1)}</td><td><button class="del" onclick="del(${i})">✕</button></td></tr>`})});
+  items.forEach(([e,i])=>{const c=calc(e);h+=`<tr><td>${esc(e.n)}</td><td>${e.g}</td><td>${Math.round(c[0])}</td><td>${c[1].toFixed(1)}</td><td>${c[2].toFixed(1)}</td><td>${c[3].toFixed(1)}</td><td><button class="del" onclick="del(${i})">✕</button></td></tr>`})});
  h+=`<tr><th>Summe</th><th></th><th>${Math.round(t[0])}</th><th>${t[1].toFixed(0)}</th><th>${t[2].toFixed(0)}</th><th>${t[3].toFixed(0)}</th><th></th></tr>`;
  $('log').innerHTML=h;
  let w='<tr><th>Datum</th><th>kcal</th><th>Protein</th><th>KH</th><th>Fett</th><th>Ballast.</th></tr>';
@@ -231,10 +336,11 @@ function render(){const k=$('date').value,t=tot(k),[kc,pg,cg,fg,fi]=targets();
   w+=`<tr><td>${key}</td><td>${Math.round(x[0])}</td><td>${x[1].toFixed(0)}</td><td>${x[2].toFixed(0)}</td><td>${x[3].toFixed(0)}</td><td>${x[4].toFixed(0)}</td></tr>`}
  $('week').innerHTML=w;
  $('wt').value=S.weights[k]!=null?S.weights[k]:'';
- drawChart()}
+ renderRate();renderWeekRate();renderSup();drawChart()}
 function exportCSV(){let c='Datum,Mahlzeit,Lebensmittel,Gramm,kcal,Protein,KH,Fett,Ballaststoffe\n';
  Object.keys(S.logs).sort().forEach(k=>S.logs[k].forEach(e=>{const x=calc(e);c+=[k,e.m,'"'+e.n+'"',e.g,...x.map(v=>v.toFixed(1))].join(',')+'\n'}));
  c+='\nDatum,Koerpergewicht_kg\n';Object.keys(S.weights).sort().forEach(k=>{c+=k+','+S.weights[k]+'\n'});
+ c+='\nDatum,Supplement\n';Object.keys(S.sup.checks).sort().forEach(k=>Object.keys(S.sup.checks[k]).forEach(id=>{const s=S.sup.list.find(x=>x.id==id);c+=k+',"'+(s?s.name:id)+'"\n'}));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='ernaehrung.csv';a.click()}
 loadGoals();render();
 </script>
