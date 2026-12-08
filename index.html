@@ -8,7 +8,7 @@ h1{font-size:1.4rem;margin:8px 0}h2{font-size:1.05rem;margin:0 0 8px}
 .card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
 input,select,button{font:inherit;padding:8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:var(--tx)}
 button{background:var(--ac);color:#06210f;border:0;cursor:pointer;font-weight:600}
-button.sec{background:#334155;color:var(--tx)}button.del{background:none;color:#f87171;padding:2px 8px}
+button.sec{background:#334155;color:var(--tx)}button.on{background:var(--ac);color:#06210f}button.del{background:none;color:#f87171;padding:2px 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .bar{height:10px;background:#0f172a;border-radius:6px;overflow:hidden}.bar>div{height:100%;transition:width .3s}
 .m{margin-bottom:10px}.m .l{display:flex;justify-content:space-between;font-size:.9rem;color:var(--mu);margin-bottom:3px}
@@ -22,6 +22,8 @@ th:first-child,td:first-child{text-align:left}
 #scanbox video{width:100%;max-width:640px;border-radius:12px;background:#000}
 #frame{position:relative;width:100%;max-width:640px}
 #frame:after{content:"";position:absolute;left:10%;right:10%;top:40%;bottom:40%;border:2px solid var(--ac);border-radius:8px;pointer-events:none}
+#chart svg{width:100%;height:auto;display:block}
+#chart text{fill:#94a3b8;font-size:11px}
 </style></head><body>
 <h1>🥗 Ernährungstracker</h1>
 <div class="card"><div class="row"><span id="authmsg" class="small" style="flex:1">☁ Nicht angemeldet – Daten nur auf diesem Gerät.</span>
@@ -60,7 +62,17 @@ th:first-child,td:first-child{text-align:left}
 <div class="small" id="bcmsg"></div></details></div>
 
 <div class="card"><h2>Heutiges Protokoll</h2><table id="log"></table></div>
-<div class="card"><h2>Letzte 7 Tage</h2><table id="week"></table></div>
+
+<div class="card"><h2>📈 Verlauf</h2>
+<div class="row"><button id="r7" class="on" onclick="setRange(7)">Woche</button><button id="r30" class="sec" onclick="setRange(30)">Monat (30 Tage)</button>
+<select id="metric" onchange="chMetric=+this.value;drawChart()"></select></div>
+<div id="chart"></div>
+<div id="chsum" class="small" style="margin-top:6px"></div>
+<div class="row" style="margin-top:10px"><label class="small">Körpergewicht am gewählten Tag (kg)
+<input type="number" id="wt" step="0.1" style="width:90px"></label><button class="sec" onclick="saveWeight()">Gewicht speichern</button></div>
+<div class="small">Das Diagramm endet am oben gewählten Datum. Tage ohne Einträge zählen nicht in den Durchschnitt.</div></div>
+
+<div class="card"><h2>Letzte 7 Tage (Tabelle)</h2><table id="week"></table></div>
 <div class="small">Nährwerte sind gerundete Durchschnittswerte pro 100 g (roh/wie angegeben, sofern nicht „gekocht“ vermerkt); Produkte variieren. Barcode-Daten stammen von Open Food Facts (von Freiwilligen gepflegt, können Fehler enthalten).</div>
 
 <div id="scanbox"><div id="frame"><video id="vid" playsinline muted autoplay></video></div>
@@ -74,12 +86,12 @@ const PC={"Ei (Hühnerei)":60,"Ei (hartgekocht)":55,"Eiklar":33,"Eigelb":18,"Ban
 const $=id=>document.getElementById(id);
 let S={};
 try{S=JSON.parse(localStorage.getItem('nt')||'{}')}catch(e){S={}}
-function norm(){S.goals=S.goals||{w:75,pk:1.8,kc:2800,fp:28,fi:30};S.custom=S.custom||{};S.logs=S.logs||{};S.bcmap=S.bcmap||{}}
+function norm(){S.goals=S.goals||{w:75,pk:1.8,kc:2800,fp:28,fi:30};S.custom=S.custom||{};S.logs=S.logs||{};S.bcmap=S.bcmap||{};S.weights=S.weights||{}}
 norm();
 const save=()=>{localStorage.setItem('nt',JSON.stringify(S));if(window.cloudPush)window.cloudPush()};
 function getState(){return S}
 function setState(o){S=o;norm();localStorage.setItem('nt',JSON.stringify(S));loadGoals();updCnt();render()}
-function mergeState(l,r){const m={goals:r.goals||l.goals,custom:Object.assign({},l.custom||{},r.custom||{}),bcmap:Object.assign({},l.bcmap||{},r.bcmap||{}),logs:{}};
+function mergeState(l,r){const m={goals:r.goals||l.goals,custom:Object.assign({},l.custom||{},r.custom||{}),bcmap:Object.assign({},l.bcmap||{},r.bcmap||{}),weights:Object.assign({},l.weights||{},r.weights||{}),logs:{}};
  const keys=new Set([...Object.keys(l.logs||{}),...Object.keys(r.logs||{})]);
  keys.forEach(k=>{const a=(r.logs||{})[k]||[],b=(l.logs||{})[k]||[],seen=new Set(a.map(x=>JSON.stringify(x)));
   m.logs[k]=a.concat(b.filter(x=>!seen.has(JSON.stringify(x))))});return m}
@@ -89,8 +101,9 @@ const cats=[...new Set(Object.values(CAT))];
 $('cat').innerHTML='<option value="">Alle Kategorien</option>'+cats.concat(['Eigene']).map(c=>`<option>${c}</option>`).join('');
 const updCnt=()=>{$('cnt').textContent='('+Object.keys(all()).length+' Lebensmittel)'};updCnt();
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+function addDays(k,n){const d=new Date(k+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 $('date').value=today();$('date').onchange=render;
-function shift(d){const x=new Date($('date').value);x.setDate(x.getDate()+d);$('date').value=x.toISOString().slice(0,10);render()}
+function shift(d){$('date').value=addDays($('date').value,d);render()}
 function toggle(i){const e=$(i);e.style.display=e.style.display=='none'?'block':'none'}
 function saveGoals(){const g=S.goals;g.w=+$('w').value;g.pk=+$('pk').value;g.kc=+$('kc').value;g.fp=+$('fp').value;g.fi=+$('fi').value;save();render()}
 function loadGoals(){const g=S.goals;$('w').value=g.w;$('pk').value=g.pk;$('kc').value=g.kc;$('fp').value=g.fp;$('fi').value=g.fi}
@@ -122,7 +135,6 @@ async function barcode(){const b=$('bc').value.trim();if(!b)return;
   if(!v[0]&&!v[1]&&!v[2]&&!v[3]){setMsg('„'+name+'“ gefunden, aber ohne Nährwerte. Bitte als eigenes Lebensmittel anlegen.');return}
   S.custom[name]=v;S.bcmap[b]=name;save();updCnt();pick(name);setMsg('Gefunden: '+name+' – Werte pro 100 g. Menge eingeben und hinzufügen.')}
  catch(e){setMsg('Abruf nicht möglich (offline oder blockiert). Bitte als eigenes Lebensmittel eintragen.')}}
-// ---- Scanner ----
 let scanStream=null,scanTimer=null,detP=null;
 function getDet(){if(!detP)detP=import('https://fastly.jsdelivr.net/npm/barcode-detector@3/dist/es/ponyfill.min.js').then(m=>new m.BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']})).catch(e=>{detP=null;throw e});return detP}
 function validCode(r){const c=r.rawValue;if(!/^\d+$/.test(c))return false;if(['ean_13','ean_8','upc_a'].includes(r.format)){const dg=c.split('').map(Number),chk=dg.pop();let s=0;dg.reverse().forEach((v,i)=>s+=v*(i%2==0?3:1));return (10-s%10)%10==chk}return true}
@@ -145,14 +157,48 @@ async function scanPhoto(inp){const f=inp.files[0];inp.value='';if(!f)return;$('
  try{const det=await getDet(),bmp=await createImageBitmap(f),res=(await det.detect(bmp)).filter(validCode);
   if(res.length){onCode(res[0].rawValue)}else{$('scanmsg').textContent='Kein Barcode erkannt. Foto näher, scharf und ohne Spiegelung aufnehmen oder Nummer eintippen.'}}
  catch(e){$('scanmsg').textContent='Auswertung nicht möglich: '+(e.message||e)}}
-// ---- Rest ----
 function del(i){S.logs[$('date').value].splice(i,1);save();render()}
 function calc(e){const f=all()[e.n]||[0,0,0,0,0],r=e.g/100;return f.map(v=>v*r)}
 function tot(k){const t=[0,0,0,0,0];(S.logs[k]||[]).forEach(e=>calc(e).forEach((v,i)=>t[i]+=v));return t}
 function bar(l,v,g,c,u){const p=Math.min(100,g?v/g*100:0);return `<div class="m"><div class="l"><span>${l}</span><span>${Math.round(v)} / ${Math.round(g)} ${u}</span></div><div class="bar"><div style="width:${p}%;background:${c}"></div></div></div>`}
-function render(){const k=$('date').value,t=tot(k),g=S.goals;
- const pg=g.w*g.pk,fg=g.kc*g.fp/100/9,cg=(g.kc-pg*4-fg*9)/4;
- $('bars').innerHTML=bar('Kalorien',t[0],g.kc,'var(--ac)','kcal')+bar('Protein',t[1],pg,'var(--p)','g')+bar('Kohlenhydrate',t[2],cg,'var(--c)','g')+bar('Fett',t[3],fg,'var(--f)','g')+bar('Ballaststoffe',t[4],g.fi,'#a78bfa','g');
+function targets(){const g=S.goals,pg=g.w*g.pk,fg=g.kc*g.fp/100/9,cg=(g.kc-pg*4-fg*9)/4;return [g.kc,pg,cg,fg,g.fi]}
+// ---- Verlauf ----
+const MET=[['Kalorien','kcal','#22c55e'],['Protein','g','#38bdf8'],['Kohlenhydrate','g','#fbbf24'],['Fett','g','#f472b6'],['Ballaststoffe','g','#a78bfa'],['Körpergewicht','kg','#f97316']];
+let chRange=7,chMetric=0;
+$('metric').innerHTML=MET.map((m,i)=>`<option value="${i}">${m[0]}</option>`).join('');
+function setRange(n){chRange=n;$('r7').className=n==7?'on':'sec';$('r30').className=n==30?'on':'sec';drawChart()}
+function saveWeight(){const k=$('date').value,v=parseFloat($('wt').value);if(isNaN(v)||v<=0){delete S.weights[k]}else{S.weights[k]=v}save();drawChart()}
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+function drawChart(){
+ const end=$('date').value,days=[];for(let i=chRange-1;i>=0;i--)days.push(addDays(end,-i));
+ const isW=chMetric==5,[name,unit,col]=MET[chMetric];
+ const vals=days.map(k=>{if(isW){const w=S.weights[k];return w==null?null:+w}return (S.logs[k]||[]).length?tot(k)[chMetric]:null});
+ const goal=isW?null:targets()[chMetric],real=vals.filter(v=>v!=null);
+ const W=640,H=250,L=46,R=10,T=14,B=34,n=days.length,pw=W-L-R,ph=H-T-B;
+ if(!real.length){$('chart').innerHTML=`<div class="small" style="padding:20px 0">Keine Daten im Zeitraum.</div>`;$('chsum').textContent='';return}
+ let ymin=0,ymax=Math.max(...real,goal||0)*1.1||1;
+ if(isW){const mn=Math.min(...real),mx=Math.max(...real);ymin=Math.floor(mn-1);ymax=Math.ceil(mx+1)}
+ const Y=v=>T+ph-(v-ymin)/(ymax-ymin)*ph,slot=pw/n,X=i=>L+slot*i+slot/2;
+ let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+ for(let j=0;j<=4;j++){const v=ymin+(ymax-ymin)*j/4,y=Y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#334155" stroke-width="1"/><text x="${L-6}" y="${y+4}" text-anchor="end">${isW?v.toFixed(1):Math.round(v)}</text>`}
+ if(isW){let pts=[];vals.forEach((v,i)=>{if(v!=null)pts.push([X(i),Y(v),v,days[i]])});
+  s+=`<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${pts.map(p=>p[0]+','+p[1]).join(' ')}"/>`;
+  pts.forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${col}"><title>${p[3]}: ${p[2]} kg</title></circle>`)}
+ else{const bw=Math.min(40,slot*0.7);vals.forEach((v,i)=>{if(v==null)return;const y=Y(v);
+  s+=`<rect x="${X(i)-bw/2}" y="${y}" width="${bw}" height="${T+ph-y}" rx="3" fill="${col}"><title>${days[i]}: ${Math.round(v)} ${unit}</title></rect>`;
+  if(n<=7)s+=`<text x="${X(i)}" y="${y-4}" text-anchor="middle" style="fill:#e2e8f0">${Math.round(v)}</text>`});
+  if(goal){const y=Y(goal);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e2e8f0" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-R}" y="${y-4}" text-anchor="end" style="fill:#e2e8f0">Ziel ${Math.round(goal)}</text>`}
+  const avg=real.reduce((a,b)=>a+b,0)/real.length,ya=Y(avg);s+=`<line x1="${L}" x2="${W-R}" y1="${ya}" y2="${ya}" stroke="#fbbf24" stroke-width="1.2"/><text x="${L+4}" y="${ya-4}" style="fill:#fbbf24">Ø ${Math.round(avg)}</text>`}
+ days.forEach((k,i)=>{const show=n<=7||i%5==(n-1)%5||i==n-1;if(!show)return;const dt=new Date(k+'T00:00:00Z');
+  const lab=n<=7?WD[dt.getUTCDay()]+' '+dt.getUTCDate()+'.':dt.getUTCDate()+'.'+(dt.getUTCMonth()+1)+'.';
+  s+=`<text x="${X(i)}" y="${H-12}" text-anchor="middle">${lab}</text>`});
+ s+='</svg>';$('chart').innerHTML=s;
+ let t='';
+ if(isW){const f=real[0],l=real[real.length-1],df=l-f;t=`${real.length} Messungen · erster ${f.toFixed(1)} kg · letzter ${l.toFixed(1)} kg · Änderung ${df>0?'+':''}${df.toFixed(1)} kg`}
+ else{const avg=real.reduce((a,b)=>a+b,0)/real.length;t=`${name}: Ø ${Math.round(avg)} ${unit} an ${real.length} von ${n} Tagen`+(goal?` · ${Math.round(avg/goal*100)} % vom Ziel (${Math.round(goal)} ${unit})`:'')+` · min ${Math.round(Math.min(...real))} · max ${Math.round(Math.max(...real))}`}
+ $('chsum').textContent=t}
+function render(){const k=$('date').value,t=tot(k),g=S.goals,[kc,pg,cg,fg,fi]=targets();
+ $('bars').innerHTML=bar('Kalorien',t[0],kc,'var(--ac)','kcal')+bar('Protein',t[1],pg,'var(--p)','g')+bar('Kohlenhydrate',t[2],cg,'var(--c)','g')+bar('Fett',t[3],fg,'var(--f)','g')+bar('Ballaststoffe',t[4],fi,'#a78bfa','g');
  const L=S.logs[k]||[];let h='<tr><th>Lebensmittel</th><th>g</th><th>kcal</th><th>P</th><th>KH</th><th>F</th><th></th></tr>';
  ['Frühstück','Mittag','Abend','Snack'].forEach(m=>{const items=L.map((e,i)=>[e,i]).filter(x=>x[0].m==m);if(!items.length)return;
   h+=`<tr><td colspan=7 style="text-align:left;color:var(--ac);font-weight:600">${m}</td></tr>`;
@@ -160,11 +206,14 @@ function render(){const k=$('date').value,t=tot(k),g=S.goals;
  h+=`<tr><th>Summe</th><th></th><th>${Math.round(t[0])}</th><th>${t[1].toFixed(0)}</th><th>${t[2].toFixed(0)}</th><th>${t[3].toFixed(0)}</th><th></th></tr>`;
  $('log').innerHTML=h;
  let w='<tr><th>Datum</th><th>kcal</th><th>Protein</th><th>KH</th><th>Fett</th><th>Ballast.</th></tr>';
- for(let i=0;i<7;i++){const d=new Date($('date').value);d.setDate(d.getDate()-i);const key=d.toISOString().slice(0,10),x=tot(key);
+ for(let i=0;i<7;i++){const key=addDays(k,-i),x=tot(key);
   w+=`<tr><td>${key}</td><td>${Math.round(x[0])}</td><td>${x[1].toFixed(0)}</td><td>${x[2].toFixed(0)}</td><td>${x[3].toFixed(0)}</td><td>${x[4].toFixed(0)}</td></tr>`}
- $('week').innerHTML=w}
+ $('week').innerHTML=w;
+ $('wt').value=S.weights[k]!=null?S.weights[k]:'';
+ drawChart()}
 function exportCSV(){let c='Datum,Mahlzeit,Lebensmittel,Gramm,kcal,Protein,KH,Fett,Ballaststoffe\n';
  Object.keys(S.logs).sort().forEach(k=>S.logs[k].forEach(e=>{const x=calc(e);c+=[k,e.m,'"'+e.n+'"',e.g,...x.map(v=>v.toFixed(1))].join(',')+'\n'}));
+ c+='\nDatum,Koerpergewicht_kg\n';Object.keys(S.weights).sort().forEach(k=>{c+=k+','+S.weights[k]+'\n'});
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='ernaehrung.csv';a.click()}
 loadGoals();render();
 </script>
