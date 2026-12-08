@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ernährungstracker</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mu:#94a3b8;--ac:#22c55e;--p:#38bdf8;--c:#fbbf24;--f:#f472b6}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:12px;max-width:900px;margin:auto}
+h1{font-size:1.4rem;margin:8px 0}h2{font-size:1.05rem;margin:0 0 8px}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;padding:8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:var(--tx)}
+button{background:var(--ac);color:#06210f;border:0;cursor:pointer;font-weight:600}
+button.sec{background:#334155;color:var(--tx)}button.del{background:none;color:#f87171;padding:2px 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.bar{height:10px;background:#0f172a;border-radius:6px;overflow:hidden}.bar>div{height:100%;transition:width .3s}
+.m{margin-bottom:10px}.m .l{display:flex;justify-content:space-between;font-size:.9rem;color:var(--mu);margin-bottom:3px}
+table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{padding:6px 4px;text-align:right;border-bottom:1px solid #334155}
+th:first-child,td:first-child{text-align:left}
+#sug{position:relative}#list{position:absolute;z-index:5;background:#0f172a;border:1px solid #334155;border-radius:8px;max-height:200px;overflow:auto;width:100%}
+#list div{padding:8px;cursor:pointer}#list div:hover{background:#1e293b}
+.small{font-size:.8rem;color:var(--mu)}
+</style></head><body>
+<h1>🥗 Ernährungstracker</h1>
+<div class="card"><div class="row">
+<button class="sec" onclick="shift(-1)">◀</button><input type="date" id="date"><button class="sec" onclick="shift(1)">▶</button>
+<button class="sec" onclick="toggle('goals')">⚙ Ziele</button><button class="sec" onclick="exportCSV()">⬇ CSV</button></div>
+<div id="goals" style="display:none">
+<div class="row"><label>Gewicht (kg) <input type="number" id="w" value="75" style="width:80px"></label>
+<label>Protein g/kg <input type="number" id="pk" step="0.1" value="1.8" style="width:80px"></label>
+<label>Kalorien <input type="number" id="kc" value="2800" style="width:90px"></label></div>
+<div class="row"><label>Fett % kcal <input type="number" id="fp" value="28" style="width:70px"></label>
+<label>Ballaststoffe g <input type="number" id="fi" value="30" style="width:70px"></label>
+<button onclick="saveGoals()">Speichern</button></div>
+<div class="small">Kohlenhydrate = Rest der Kalorien. Richtwerte, keine medizinische Beratung.</div></div></div>
+
+<div class="card"><h2>Tagesbilanz</h2><div id="bars"></div></div>
+
+<div class="card"><h2>Lebensmittel hinzufügen</h2>
+<div class="row"><div id="sug" style="flex:2;min-width:180px"><input id="q" placeholder="Suchen, z.B. Haferflocken" style="width:100%" oninput="search()" autocomplete="off"><div id="list"></div></div>
+<input type="number" id="g" placeholder="Gramm" value="100" style="width:90px">
+<select id="meal"><option>Frühstück</option><option>Mittag</option><option>Abend</option><option>Snack</option></select>
+<button onclick="add()">+ Hinzufügen</button></div>
+<details><summary class="small">Eigenes Lebensmittel (Werte pro 100 g)</summary>
+<div class="row" style="margin-top:8px"><input id="cn" placeholder="Name" style="width:150px">
+<input id="ck" type="number" placeholder="kcal" style="width:70px"><input id="cp" type="number" placeholder="Protein" style="width:75px">
+<input id="cc" type="number" placeholder="KH" style="width:60px"><input id="cf" type="number" placeholder="Fett" style="width:65px">
+<input id="ci" type="number" placeholder="Ballast." style="width:75px"><button class="sec" onclick="addCustom()">Speichern</button></div></details></div>
+
+<div class="card"><h2>Heutiges Protokoll</h2><table id="log"></table></div>
+<div class="card"><h2>Letzte 7 Tage</h2><table id="week"></table></div>
+<div class="small">Nährwerte sind gerundete Durchschnittswerte pro 100 g (roh/wie angegeben); Produkte variieren. Daten bleiben lokal im Browser.</div>
+
+<script>
+// name:[kcal,protein,carb,fat,fiber] pro 100g
+const DB={
+"Haferflocken":[372,13.5,58,7,10],"Vollkornbrot":[220,8,41,2,7],"Reis (roh)":[350,7,78,0.6,1.3],"Reis (gekocht)":[130,2.7,28,0.3,0.4],
+"Nudeln (roh)":[355,12.5,70,1.5,3],"Nudeln (gekocht)":[158,5.8,31,0.9,1.8],"Kartoffeln":[72,2,15,0.1,2],"Süßkartoffel":[86,1.6,20,0.1,3],
+"Hähnchenbrust":[110,23,0,1.5,0],"Rindfleisch (mager)":[135,21,0,5,0],"Lachs":[200,20,0,13,0],"Thunfisch (Dose, Wasser)":[110,25,0,1,0],
+"Ei":[143,12.5,0.7,10,0],"Magerquark":[67,12,4,0.3,0],"Skyr":[63,11,4,0.2,0],"Griechischer Joghurt 10%":[130,5,4,10,0],
+"Milch 1,5%":[47,3.4,4.9,1.5,0],"Hüttenkäse":[98,11,3.4,4.3,0],"Gouda":[356,25,0,28,0],"Whey-Protein":[390,78,7,6,0],
+"Tofu":[120,13,2,7,1],"Linsen (gekocht)":[116,9,20,0.4,8],"Kichererbsen (gekocht)":[139,7.5,20,2.8,7],"Kidneybohnen (gekocht)":[127,8.7,22,0.5,7],
+"Tempeh":[193,19,9,11,0],"Erdnussbutter":[600,25,12,50,6],"Mandeln":[580,21,10,50,12],"Walnüsse":[654,15,7,65,7],
+"Olivenöl":[884,0,0,100,0],"Banane":[89,1.1,23,0.3,2.6],"Apfel":[52,0.3,14,0.2,2.4],"Beeren (gemischt)":[45,0.8,9,0.4,3],
+"Brokkoli":[34,2.8,4,0.4,2.6],"Spinat":[23,2.9,1.4,0.4,2.2],"Tomate":[18,0.9,3.5,0.2,1.2],"Paprika":[31,1,6,0.3,2],
+"Gurke":[15,0.7,3,0.1,0.5],"Karotte":[41,0.9,10,0.2,2.8],"Avocado":[160,2,2,15,6.7],"Dunkle Schokolade 70%":[580,8,35,42,11],
+"Honig":[304,0.3,82,0,0],"Hummus":[230,8,14,18,6],"Bier (0,5 l = 500 g)":[43,0.5,3.6,0,0],"Orangensaft":[45,0.7,10,0.2,0.2]};
+const $=id=>document.getElementById(id);
+let S=JSON.parse(localStorage.getItem('nt')||'{}');
+S.goals=S.goals||{w:75,pk:1.8,kc:2800,fp:28,fi:30};S.custom=S.custom||{};S.logs=S.logs||{};
+const save=()=>localStorage.setItem('nt',JSON.stringify(S));
+const all=()=>Object.assign({},DB,S.custom);
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$('date').value=today();$('date').onchange=render;
+function shift(d){const x=new Date($('date').value);x.setDate(x.getDate()+d);$('date').value=x.toISOString().slice(0,10);render()}
+function toggle(i){const e=$(i);e.style.display=e.style.display=='none'?'block':'none'}
+function saveGoals(){const g=S.goals;g.w=+$('w').value;g.pk=+$('pk').value;g.kc=+$('kc').value;g.fp=+$('fp').value;g.fi=+$('fi').value;save();render()}
+function loadGoals(){const g=S.goals;$('w').value=g.w;$('pk').value=g.pk;$('kc').value=g.kc;$('fp').value=g.fp;$('fi').value=g.fi}
+function search(){const q=$('q').value.toLowerCase(),l=$('list');l.innerHTML='';if(!q)return;
+ Object.keys(all()).filter(n=>n.toLowerCase().includes(q)).slice(0,8).forEach(n=>{const d=document.createElement('div');d.textContent=n;d.onclick=()=>{$('q').value=n;l.innerHTML=''};l.appendChild(d)})}
+function add(){const n=$('q').value,g=+$('g').value;if(!all()[n]||!g)return alert('Bitte Lebensmittel aus der Liste wählen und Gramm eingeben.');
+ const k=$('date').value;(S.logs[k]=S.logs[k]||[]).push({n,g,m:$('meal').value});save();$('q').value='';render()}
+function addCustom(){const n=$('cn').value;if(!n)return;S.custom[n]=[+$('ck').value||0,+$('cp').value||0,+$('cc').value||0,+$('cf').value||0,+$('ci').value||0];save();alert('Gespeichert.')}
+function del(i){S.logs[$('date').value].splice(i,1);save();render()}
+function calc(e){const f=all()[e.n]||[0,0,0,0,0],r=e.g/100;return f.map(v=>v*r)}
+function tot(k){const t=[0,0,0,0,0];(S.logs[k]||[]).forEach(e=>calc(e).forEach((v,i)=>t[i]+=v));return t}
+function bar(l,v,g,c,u){const p=Math.min(100,g?v/g*100:0);return `<div class="m"><div class="l"><span>${l}</span><span>${Math.round(v)} / ${Math.round(g)} ${u}</span></div><div class="bar"><div style="width:${p}%;background:${c}"></div></div></div>`}
+function render(){const k=$('date').value,t=tot(k),g=S.goals;
+ const pg=g.w*g.pk,fg=g.kc*g.fp/100/9,cg=(g.kc-pg*4-fg*9)/4;
+ $('bars').innerHTML=bar('Kalorien',t[0],g.kc,'var(--ac)','kcal')+bar('Protein',t[1],pg,'var(--p)','g')+bar('Kohlenhydrate',t[2],cg,'var(--c)','g')+bar('Fett',t[3],fg,'var(--f)','g')+bar('Ballaststoffe',t[4],g.fi,'#a78bfa','g');
+ const L=S.logs[k]||[];let h='<tr><th>Lebensmittel</th><th>g</th><th>kcal</th><th>P</th><th>KH</th><th>F</th><th></th></tr>';
+ ['Frühstück','Mittag','Abend','Snack'].forEach(m=>{const items=L.map((e,i)=>[e,i]).filter(x=>x[0].m==m);if(!items.length)return;
+  h+=`<tr><td colspan=7 style="text-align:left;color:var(--ac);font-weight:600">${m}</td></tr>`;
+  items.forEach(([e,i])=>{const c=calc(e);h+=`<tr><td>${e.n}</td><td>${e.g}</td><td>${Math.round(c[0])}</td><td>${c[1].toFixed(1)}</td><td>${c[2].toFixed(1)}</td><td>${c[3].toFixed(1)}</td><td><button class="del" onclick="del(${i})">✕</button></td></tr>`})});
+ h+=`<tr><th>Summe</th><th></th><th>${Math.round(t[0])}</th><th>${t[1].toFixed(0)}</th><th>${t[2].toFixed(0)}</th><th>${t[3].toFixed(0)}</th><th></th></tr>`;
+ $('log').innerHTML=h;
+ let w='<tr><th>Datum</th><th>kcal</th><th>Protein</th><th>KH</th><th>Fett</th><th>Ballast.</th></tr>';
+ for(let i=0;i<7;i++){const d=new Date($('date').value);d.setDate(d.getDate()-i);const key=d.toISOString().slice(0,10),x=tot(key);
+  w+=`<tr><td>${key}</td><td>${Math.round(x[0])}</td><td>${x[1].toFixed(0)}</td><td>${x[2].toFixed(0)}</td><td>${x[3].toFixed(0)}</td><td>${x[4].toFixed(0)}</td></tr>`}
+ $('week').innerHTML=w}
+function exportCSV(){let c='Datum,Mahlzeit,Lebensmittel,Gramm,kcal,Protein,KH,Fett,Ballaststoffe\n';
+ Object.keys(S.logs).sort().forEach(k=>S.logs[k].forEach(e=>{const x=calc(e);c+=[k,e.m,e.n,e.g,...x.map(v=>v.toFixed(1))].join(',')+'\n'}));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='ernaehrung.csv';a.click()}
+loadGoals();render();
+</script></body></html>
